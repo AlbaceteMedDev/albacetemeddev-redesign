@@ -1,0 +1,83 @@
+/* Fluid v11: the continuity layer. Things that stay the same keep their identity when the page changes state: they
+   travel instead of vanishing and reappearing. Sits on top of the house motion layer (house-motion.css) and changes
+   none of it. Progressive only: every rule here is either inert without fluid.js, or gated on browser support, and
+   everything is off under prefers-reduced-motion.
+
+   1. Product photo travels between a listing and its product page (cross-page view transition).
+   2. The image viewer grows out of the photo it enlarges, and returns to it.
+   3. Filtered cards glide to their new places (fluid.js, FLIP).
+   4. Controls answer a press with a short spring (fluid.js).
+   5. The comparison tray and status message ease in and out instead of cutting.
+   6. Pages are fetched ahead on hover, so a page change starts at once (fluid.js, speculation rules). */
+
+:root{
+  --fl-ease:var(--hm-ease,cubic-bezier(.22,.61,.36,1));
+  /* Travel between two resting places: eases out of the first and settles into the second. */
+  --fl-travel:cubic-bezier(.5,0,.15,1);
+  --fl-photo-r:0px;
+}
+
+@media (prefers-reduced-motion:no-preference){
+
+  /* ── 1. Product photo travels between pages ──────────────────────────────────────────────────────────────────
+     The product page's photo frame carries the name. fluid.js gives the same name to the photo the visitor came
+     from (a catalog card, a home rail tile) for the length of one page change, so the browser moves one into the
+     other. Only ever between two frames that are both on screen and show the same photograph; with no partner
+     the frame fades exactly as the rest of the page does. */
+  html:not(.fl-local) .product-editorial-hero .product-image-open{view-transition-name:fl-photo}
+
+  ::view-transition-group(fl-photo){
+    animation-duration:.5s;animation-timing-function:var(--fl-travel);
+    z-index:1;overflow:clip;border-radius:var(--fl-photo-r)}
+  /* Two crops of one photograph: each keeps its own proportions while the frame changes shape. */
+  ::view-transition-old(fl-photo),::view-transition-new(fl-photo){width:100%;height:100%;object-fit:cover}
+  /* The two captures are never laid over each other for the flight (that reads as a soft double image): one short
+     hand-over, timed so the larger, sharper capture is the one travelling. Arriving on a product page the photo
+     grows, so the hand-over is at the start; arriving on a listing it shrinks, so the hand-over is at the end. */
+  ::view-transition-old(fl-photo){animation:fl-out .16s var(--fl-ease) both}
+  ::view-transition-new(fl-photo){animation:fl-in .16s var(--fl-ease) both}
+  html:not(:has(.product-editorial-hero))::view-transition-old(fl-photo){animation:fl-out .16s var(--fl-ease) .3s both}
+  html:not(:has(.product-editorial-hero))::view-transition-new(fl-photo){animation:fl-in .16s var(--fl-ease) .3s both}
+  :root::view-transition-old(fl-photo):only-child{animation:hm-vt-out .25s var(--fl-ease) both}
+  :root::view-transition-new(fl-photo):only-child{animation:hm-vt-in .25s var(--fl-ease) .25s both}
+
+  /* ── 2. Image viewer grows out of the photo ──────────────────────────────────────────────────────────────────
+     A same-page transition run by fluid.js (html.fl-local for its length, with fl-open or fl-close). The page
+     underneath holds still, the viewer and its backdrop fade in over it, and the photograph travels from its frame
+     to the viewer. The nav is not lifted out for this one, so it dims under the backdrop with everything else.
+     Same hand-over rule as above: at the start when opening, at the end when closing. */
+  html.fl-local .nav{view-transition-name:none}
+  html.fl-local::view-transition-group(root){animation-duration:.34s}
+  html.fl-local::view-transition-old(root){animation:none;mix-blend-mode:normal}
+  html.fl-local::view-transition-new(root){animation:fl-in .34s var(--fl-ease) both;mix-blend-mode:normal}
+  ::view-transition-group(fl-zoom){animation-duration:.46s;animation-timing-function:var(--fl-travel);z-index:3}
+  ::view-transition-old(fl-zoom),::view-transition-new(fl-zoom){width:100%;height:100%;object-fit:cover}
+  ::view-transition-old(fl-zoom){animation:fl-out .14s var(--fl-ease) both}
+  ::view-transition-new(fl-zoom){animation:fl-in .14s var(--fl-ease) both}
+  html.fl-close::view-transition-old(fl-zoom){animation:fl-out .16s var(--fl-ease) .26s both}
+  html.fl-close::view-transition-new(fl-zoom){animation:fl-in .16s var(--fl-ease) .26s both}
+
+  /* ── 5. Tray and status message ease in and out ──────────────────────────────────────────────────────────────
+     Both are centred with a transform, so the entrance uses the separate translate property and leaves it alone.
+     While it is leaving, the tray no longer takes clicks. */
+  :is(.compare-tray,.toast-status){
+    transition:opacity .26s var(--fl-ease),translate .32s var(--fl-ease),display .32s allow-discrete}
+  :is(.compare-tray,.toast-status)[hidden]{opacity:0;translate:0 14px;pointer-events:none}
+  @starting-style{
+    :is(.compare-tray,.toast-status):not([hidden]){opacity:0;translate:0 14px}
+  }
+}
+
+/* Where the viewer's entrance is run as a view transition, its own keyframe entrance would play a second time. */
+@supports (view-transition-name:none){
+  @media (prefers-reduced-motion:no-preference){
+    html.fl-vt .image-dialog[open]{animation:none}
+  }
+}
+
+@keyframes fl-in{from{opacity:0}}
+@keyframes fl-out{to{opacity:0}}
+
+@media print{
+  :is(.compare-tray,.toast-status){transition:none!important}
+}
